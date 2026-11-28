@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#050a07">
+  <meta name="description" content="Fábrica de agentes del proyecto hwstartup-ia/hardware, dibujada como una placa, con datos reales de GitHub.">
+  <title>Fábrica de agentes</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="iconos/icono-192.png">
+  <link rel="stylesheet" href="estilos.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <h1><svg class="logo" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="7" y="7" width="18" height="18" rx="2" fill="#17191d" stroke="#e0b553" stroke-width="1.2"/><path d="M10 2h2.5v5H10zM14.5 2H17v5h-2.5zM19 2h2.5v5H19zM10 25h2.5v5H10zM14.5 25H17v5h-2.5zM19 25h2.5v5H19zM2 10h5v2.5H2zM2 14.5h5V17H2zM2 19h5v2.5H2zM25 10h5v2.5h-5zM25 14.5h5V17h-5zM25 19h5v2.5h-5z" fill="#e0b553"/><circle cx="11" cy="11" r="1.6" fill="#57d98a"/></svg><span>Fábrica de agentes</span></h1>
+    <p class="frescura" id="frescura" aria-live="polite"><span class="luz" id="luz"></span><span id="frescura-texto">Arrancando…</span></p>
+    <div class="botones">
+      <button type="button" id="btn-actualizar" class="boton">Actualizar</button>
+      <button type="button" id="btn-varios" class="boton" aria-pressed="false">Elegir varios</button>
+      <button type="button" id="btn-ajustes" class="boton">Token</button>
+    </div>
+  </header>
+
+  <p class="aviso" id="aviso" hidden></p>
+  <ul class="resumen" id="resumen" aria-label="Resumen de estados"></ul>
+
+  <main>
+    <div class="columna">
+      <section class="edificio" id="edificio" aria-label="Fábrica dibujada como una placa: cada componente es un agente">
+        <div class="tejado">
+          <div class="antena-izq" aria-hidden="true"></div>
+          <p class="rotulo-placa"><span class="repo">hwstartup-ia · hardware</span><span class="sub">Pulsa un componente para ver qué hace</span></p>
+          <div class="antena-der" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section class="tarjeta" aria-labelledby="titulo-pases">
+        <h2 id="titulo-pases">Paso de tareas</h2>
+        <p class="nota">Cada línea sale de un evento real de GitHub: etiquetas, asignaciones, PR abiertos, peticiones de revisión, fusiones y comentarios con marca.</p>
+        <ol class="pases" id="pases"></ol>
+      </section>
+      <section class="tarjeta leyenda" aria-labelledby="titulo-leyenda">
+        <h2 id="titulo-leyenda">Cómo leerlo</h2>
+        <div class="leyenda-grid">
+          <div>
+            <h3>De dónde sale cada dato</h3>
+            <ul>
+              <li><span class="proc proc-observado"></span> <b>Observado</b>: lo dice GitHub tal cual.</li>
+              <li><span class="proc proc-deducido"></span> <b>Deducido</b>: sale de datos de GitHub con las reglas de los scripts.</li>
+              <li><span class="proc proc-declarado"></span> <b>Declarado</b>: lo dicen los documentos del repo; no hay señal en GitHub.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Qué se enciende y por qué</h3>
+            <ul class="luces">
+              <li><span class="led led-pwr enc"><i></i>PWR</span> Verde: hay señal suya en GitHub. Ámbar: sin señal, no llega su latido.</li>
+              <li><span class="led led-run enc"><i></i>RUN</span> Parpadea solo mientras trabaja de verdad; entonces se enciende también su equipo.</li>
+              <li><span class="led led-err enc"><i></i>ERR</span> Error. También se encienden la baliza de su nave y la del tejado.</li>
+              <li><span class="pantalla est-esperando">Esperando</span> <span class="pantalla est-pendientes">Le esperan</span> <span class="pantalla est-durmiendo">Durmiendo</span> La pantalla dice el estado en su color.</li>
+              <li><span class="bandeja muestra"><i class="placa-mini"></i><i class="placa-mini"></i></span> Placas en la cinta: encargos suyos que hay ahora.</li>
+              <li><span class="cinta-mini"></span> Cinta «DNP» y LED apagados: sin activar.</li>
+              <li><span class="pulso-mini"></span> Pulso por una pista y antena que emite: un pase real que acaba de llegar.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="nota">Sin señal no se finge actividad: el componente dice «Sin activar» o «Sin señal». Las máquinas dibujadas en cada nave son decorado y no se mueven. GitHub no avisa al navegador; el panel lo consulta cada minuto.</p>
+      </section>
+    </div>
+    <aside class="detalle" id="detalle" aria-label="Qué está haciendo" tabindex="-1">
+      <p class="vacio">Pulsa un componente de la placa para ver qué hace. Con «Elegir varios» puedes ver varios a la vez.</p>
+    </aside>
+  </main>
+
+  <dialog id="ajustes" class="dialogo">
+    <form method="dialog" id="form-ajustes">
+      <h2>Token de GitHub de solo lectura</h2>
+      <div id="ajustes-local" hidden>
+        <p>Modo local: el panel lee GitHub con el <code>gh</code> de este PC. No hace falta token.</p>
+      </div>
+      <div id="ajustes-token">
+        <p>Se guarda solo en este dispositivo y solo se envía a <code>api.github.com</code>. Nunca lo pegues en un chat ni en una issue.</p>
+        <ol>
+          <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.</li>
+          <li>En <b>Resource owner</b> elige <b>hwstartup-ia</b>; en <b>Repository access</b>, <b>Only select repositories</b> y <b>hardware</b>.</li>
+          <li>En <b>Repository permissions</b> pon en <b>Read-only</b>: <b>Actions</b>, <b>Contents</b>, <b>Issues</b> y <b>Pull requests</b> (<b>Metadata</b> va solo).</li>
+          <li>Pulsa <b>Generate token</b>, cópialo y pégalo aquí.</li>
+        </ol>
+        <label for="token">Token</label>
+        <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+        <p class="nota" id="token-estado"></p>
+      </div>
+      <div class="acciones-dialogo">
+        <button type="button" class="boton" id="btn-olvidar">Olvidar token</button>
+        <button type="submit" class="boton" value="cancelar" id="btn-cerrar">Cerrar</button>
+        <button type="submit" class="boton principal" value="guardar" id="btn-guardar">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
