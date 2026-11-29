@@ -199,7 +199,6 @@ export const PUESTOS = {
   "jefe-firmware": { tipo: "Grabador de firmware", picto: "grabador" },
   documentalista: { tipo: "Serigrafía", picto: "serigrafia" },
   altium: { tipo: "Diseño de PCB", picto: "cad" },
-  "avisar-claude": { tipo: "Despacho", picto: "despacho" },
   "vigilar-main": { tipo: "Vigilancia", picto: "camara" },
   ci: { tipo: "Banco de pruebas", picto: "osciloscopio" },
 };

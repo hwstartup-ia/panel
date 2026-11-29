@@ -21,14 +21,29 @@
     <div class="botones">
       <button type="button" id="btn-actualizar" class="boton">Actualizar</button>
       <button type="button" id="btn-varios" class="boton" aria-pressed="false">Elegir varios</button>
-      <button type="button" id="btn-ajustes" class="boton">Token</button>
+      <button type="button" id="btn-ajustes" class="boton">Llave</button>
     </div>
+    <nav class="pestanas" id="pestanas" aria-label="Secciones">
+      <a href="#fabrica" data-vista="fabrica">Fábrica</a>
+      <a href="#proyectos" data-vista="proyectos">Proyectos <b class="cuenta" id="cuenta-proyectos"></b></a>
+      <a href="#integridad" data-vista="integridad">Integridad <b class="cuenta" id="cuenta-integridad"></b></a>
+    </nav>
   </header>
 
+  <p class="mentira" id="mentira" hidden>Datos de mentira: este panel habla con un GitHub falso de este PC. Nada de lo que hagas aquí llega a GitHub.</p>
   <p class="aviso" id="aviso" hidden></p>
+  <div class="mensaje" id="mensaje" role="status" hidden></div>
+  <section class="pausa" id="pausa" aria-label="Pausa" hidden></section>
+  <section class="avisos" id="avisos" aria-label="Avisos para las personas" hidden></section>
+
   <ul class="resumen" id="resumen" aria-label="Resumen de estados"></ul>
 
-  <main>
+  <section class="vista" id="vista-proyectos" hidden></section>
+  <section class="vista" id="vista-integridad" hidden></section>
+  <section class="vista" id="vista-encargo" hidden></section>
+  <section class="vista" id="vista-nueva" hidden></section>
+
+  <main id="vista-fabrica">
     <div class="columna">
       <section class="edificio" id="edificio" aria-label="Fábrica dibujada como una placa: cada componente es un agente">
         <div class="tejado">
@@ -39,7 +54,7 @@
       </section>
       <section class="tarjeta" aria-labelledby="titulo-pases">
         <h2 id="titulo-pases">Paso de tareas</h2>
-        <p class="nota">Cada línea sale de un evento real de GitHub: etiquetas, asignaciones, PR abiertos, peticiones de revisión, fusiones y comentarios con marca.</p>
+        <p class="nota">Cada línea sale de un evento real de GitHub: marcas en los encargos, asignaciones, cambios abiertos, peticiones de revisión, cambios que entran y comentarios con marca.</p>
         <ol class="pases" id="pases"></ol>
       </section>
       <section class="tarjeta leyenda" aria-labelledby="titulo-leyenda">
@@ -76,28 +91,31 @@
 
   <dialog id="ajustes" class="dialogo">
     <form method="dialog" id="form-ajustes">
-      <h2>Token de GitHub de solo lectura</h2>
+      <h2>Llave de GitHub</h2>
       <div id="ajustes-local" hidden>
-        <p>Modo local: el panel lee GitHub con el <code>gh</code> de este PC. No hace falta token.</p>
+        <p>Modo local: el panel lee GitHub con el <code>gh</code> de este PC y solo mira. Para decidir, ábrelo con tu llave.</p>
       </div>
       <div id="ajustes-token">
-        <p>Se guarda solo en este dispositivo y solo se envía a <code>api.github.com</code>. Nunca lo pegues en un chat ni en una issue.</p>
+        <p>Se guarda solo en este dispositivo y solo se envía a <code>api.github.com</code>. Nunca la pegues en un chat ni en un encargo.</p>
         <ol>
           <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.</li>
           <li>En <b>Resource owner</b> elige <b>hwstartup-ia</b>; en <b>Repository access</b>, <b>Only select repositories</b> y <b>hardware</b>.</li>
-          <li>En <b>Repository permissions</b> pon en <b>Read-only</b>: <b>Actions</b>, <b>Contents</b>, <b>Issues</b> y <b>Pull requests</b> (<b>Metadata</b> va solo).</li>
-          <li>Pulsa <b>Generate token</b>, cópialo y pégalo aquí.</li>
+          <li>En <b>Repository permissions</b> pon en <b>Read-only</b>: <b>Actions</b>, <b>Contents</b> y <b>Pull requests</b> (<b>Metadata</b> va solo).</li>
+          <li><b>Issues</b>: <b>Read-only</b> para solo mirar; <b>Read and write</b> para decidir, crear ideas y parar desde el panel. Con escritura, quien tenga la llave puede decidir en tu nombre.</li>
+          <li>Pulsa <b>Generate token</b>, cópiala y pégala aquí.</li>
         </ol>
-        <label for="token">Token</label>
+        <label for="token">Llave</label>
         <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
         <p class="nota" id="token-estado"></p>
       </div>
       <div class="acciones-dialogo">
-        <button type="button" class="boton" id="btn-olvidar">Olvidar token</button>
+        <button type="button" class="boton" id="btn-olvidar">Olvidar llave</button>
         <button type="submit" class="boton" value="cancelar" id="btn-cerrar">Cerrar</button>
         <button type="submit" class="boton principal" value="guardar" id="btn-guardar">Guardar</button>
       </div>
     </form>
   </dialog>
+
+  <dialog id="confirmar" class="dialogo"></dialog>
 </body>
 </html>

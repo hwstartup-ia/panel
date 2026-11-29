@@ -26,7 +26,7 @@ export async function leerInstantanea(fuente) {
       pedir("comentarios", `${R}/issues/comments?sort=updated&direction=desc&per_page=60`),
       pedir("ejecuciones de Actions", `${R}/actions/runs?per_page=30`, undefined, (d) => d.workflow_runs),
       pedir("workflows", `${R}/actions/workflows`, undefined, (d) => d.workflows),
-      pedir("docs/ESTADO.md", `${R}/contents/docs/ESTADO.md?ref=main`, { crudo: true }),
+      pedir("docs/ESTADO.md de claude/estado", `${R}/contents/docs/ESTADO.md?ref=claude/estado`, { crudo: true }),
       pedir("issues cerradas", `${R}/issues?state=closed&per_page=100`),
     ]);
 

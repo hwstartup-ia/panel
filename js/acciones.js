@@ -1,5 +1,5 @@
-// Órdenes futuras ("mandar"). NO están activas: hoy el panel solo mira y el
-// token que se pide es de solo lectura.
+// Órdenes de la fábrica para los PC ("mandar"). NO están activas. Las órdenes
+// del modo con hitos (ideas, decisiones, pausa) están en hitos/acciones.js.
 //
 // Cuando las personas lo aprueben, cada orden será una llamada a GitHub que
 // ya entienden los scripts y las tareas, sin servicios nuevos:
@@ -8,7 +8,6 @@
 //   reanudar-trabajador cerrar esa issue
 //   pausar-altium       crear issue con la etiqueta pausa-eda  (scripts/vigilante_altium.py)
 //   reanudar-altium     cerrar esa issue
-//   encargo-claude      crear issue con la plantilla claude.yml
 //   encargo-agy         crear issue con antigravity + sistema|fw|docs
 //   pedir-neon          poner la etiqueta neon en un PR
 //
@@ -21,7 +20,6 @@ export const ACCIONES = {
   "reanudar-trabajador": { texto: "Reanudar el trabajador de Antigravity", llamada: "PATCH repos/{repo}/issues/{n} (state: closed)" },
   "pausar-altium": { texto: "Pausar Altium", llamada: "POST repos/{repo}/issues (labels: pausa-eda)" },
   "reanudar-altium": { texto: "Reanudar Altium", llamada: "PATCH repos/{repo}/issues/{n} (state: closed)" },
-  "encargo-claude": { texto: "Encargo para Claude", llamada: "POST repos/{repo}/issues (labels: claude)" },
   "encargo-agy": { texto: "Encargo para Antigravity", llamada: "POST repos/{repo}/issues (labels: antigravity + área)" },
   "pedir-neon": { texto: "Pedir revisión Neon", llamada: "POST repos/{repo}/issues/{n}/labels (neon)" },
 };

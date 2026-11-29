@@ -9,7 +9,6 @@
 import { AGENTES, AREA_A_AGENTE, ETIQUETA_A_AGENTE, PERSONAS, POR_ID, REPO } from "./catalogo.js";
 
 export const LATIDO_VIEJO_MIN = 25; // el contrato pide un latido cada 10 min como mínimo
-export const AVISO_RECIENTE_MIN = 60;
 
 // ---------- utilidades ----------
 
@@ -39,7 +38,7 @@ export function agenteDeRama(rama, titulo = "") {
   if (!rama) return null;
   if (rama === "claude/estado") return "orquestador";
   if (rama.startsWith("claude/ideas-")) return "ideas";
-  if (/^claude\/\d+-/.test(rama)) return "implementador";
+  if (/^claude\/\d+-/.test(rama) || rama.startsWith("hito/")) return "implementador";
   if (rama.startsWith("agy/")) {
     const m = String(titulo).match(/^\[(jefe-sistema|jefe-firmware|documentalista)\]/);
     return m ? m[1] : "jefe-sistema"; // el script pone el agente en el título
@@ -139,24 +138,25 @@ export function calcular(inst, ahoraMs = Date.now()) {
 
     for (const i of teNecesito) {
       r.encargos.push({ ...issueRef(i), tipo: "te-necesito" });
-      linea(r, `Te necesitan en la issue #${i.number}: ${i.title}`, "observado", i.html_url);
+      linea(r, `Te necesitan en el encargo ${i.number}: ${i.title}`, "observado", i.html_url);
     }
     for (const p of revisar) {
       r.encargos.push({ numero: p.number, titulo: p.title, url: p.html_url, tipo: "revisar" });
-      linea(r, `Revisar y aprobar el PR #${p.number}: ${p.title}`, "observado", p.html_url);
+      linea(r, `Revisar y aprobar el cambio ${p.number}: ${p.title}`, "observado", p.html_url);
     }
     for (const p of esperaOtros) {
       const quien = (p.requested_reviewers || []).map((u) => PERSONAS[login(u)]?.nombre || login(u)).join(", ") || "otra persona";
-      linea(r, `Su PR #${p.number} espera la aprobación de ${quien}`, "observado", p.html_url);
+      linea(r, `Su cambio ${p.number} espera la aprobación de ${quien}`, "observado", p.html_url);
     }
     const n = teNecesito.length + revisar.length;
     if (n) fijar(r, "pendientes", "observado", `${n} ${n === 1 ? "cosa le espera" : "cosas le esperan"}`);
-    else if (esperaOtros.length) fijar(r, "esperando", "observado", `Espera revisión de ${esperaOtros.length} PR`);
+    else if (esperaOtros.length) fijar(r, "esperando", "observado", `Espera revisión de ${esperaOtros.length} ${esperaOtros.length === 1 ? "cambio" : "cambios"}`);
     else fijar(r, "al-dia", "observado", "Nada pendiente en GitHub");
 
     const declarados = pendientesDeEstadoMd(inst.estadoMd)[usuario] || [];
-    for (const t of declarados) linea(r, `Según docs/ESTADO.md de main: ${t}`, "declarado", `https://github.com/${REPO}/blob/main/docs/ESTADO.md`);
-    if (inst.estadoMd != null && !declarados.length) linea(r, "docs/ESTADO.md de main no le apunta nada", "declarado");
+    for (const t of declarados) linea(r, `Según docs/ESTADO.md de claude/estado: ${t}`, "declarado", `https://github.com/${REPO}/blob/claude/estado/docs/ESTADO.md`);
+    if (inst.estadoMd == null) linea(r, "Sin dato: no se ha podido leer docs/ESTADO.md de claude/estado", "declarado");
+    else if (!declarados.length) linea(r, "docs/ESTADO.md de claude/estado no le apunta nada", "declarado");
 
     // Último movimiento propio (puede ser una tarea suya en la nube).
     const suyosEventos = (inst.eventos || []).filter((e) => login(autorEvento(e)) === usuario);
@@ -169,8 +169,6 @@ export function calcular(inst, ahoraMs = Date.now()) {
   }
 
   // ---------- Claude en la nube ----------
-  const avisos = ejecuciones.filter((e) => e.name === "Avisar a Claude");
-  const etiquetados = (inst.eventos || []).filter((e) => e.event === "labeled");
 
   const nube = (id, { cola = [], trazas = [], extra }) => {
     const ag = POR_ID[id];
@@ -183,6 +181,10 @@ export function calcular(inst, ahoraMs = Date.now()) {
       if (trazas.length) {
         fijar(r, cola.length ? "esperando" : "durmiendo", "deducido",
           cola.length ? `${cola.length} en cola sin empezar` : `Última señal ${haceTexto(r.ultimaSenal, ahora)}`);
+      } else if (ag.activacion.estado === "creada") {
+        // Creada en claude.ai, pero sin ninguna señal suya en GitHub todavía: no se finge actividad.
+        fijar(r, "sin-senal", "declarado", "Creada, sin señal todavía");
+        linea(r, `${ag.activacion.texto} (${ag.activacion.fuente}, ${fechaCorta(ag.activacion.fecha)})`, "declarado");
       } else {
         fijar(r, "sin-activar", "declarado", "Tarea sin crear");
         linea(r, `${ag.activacion.texto} (${ag.activacion.fuente}, ${fechaCorta(ag.activacion.fecha)})`, "declarado");
@@ -192,29 +194,11 @@ export function calcular(inst, ahoraMs = Date.now()) {
     res[id] = r;
   };
 
-  // implementador
+  // implementador: lo lanza el portero en cada paso (docs/hitos.md); sus entregas van en ramas hito/.
   {
     const prs = prsDeAgente("implementador");
-    const conPR = new Set(prs.map((p) => Number(p.head.ref.match(/^claude\/(\d+)-/)?.[1])));
-    const cola = abiertas.filter((i) => etiquetasDe(i).has("claude") && !conPR.has(i.number)).map((i) => ({ ...issueRef(i), tipo: "cola" }));
-    const trazas = prs.map((p) => ({ fecha: p.created_at, texto: `${p.state === "open" ? "PR abierto" : p.merged_at ? "PR fusionado" : "PR cerrado"} #${p.number}: ${p.title}`, enlace: p.html_url }));
-    nube("implementador", {
-      cola, trazas,
-      extra: (r) => avisado(r, "claude", cola),
-    });
-  }
-  function avisado(r, etiqueta, cola) {
-    // Avisar a Claude ejecutado hace poco para una issue que sigue sin resultado.
-    for (const c of cola) {
-      const ev = etiquetados.find((e) => e.label?.name === etiqueta && e.issue?.number === c.numero);
-      if (!ev) continue;
-      const run = avisos.find((a) => Math.abs(new Date(a.created_at) - new Date(ev.created_at)) < 120000);
-      if (run && run.conclusion === "success" && minutos(run.created_at, ahora) < AVISO_RECIENTE_MIN) {
-        senal(r, run.created_at);
-        fijar(r, "trabajando", "deducido", `Avisado para #${c.numero} ${haceTexto(run.created_at, ahora)}`);
-        linea(r, "Avisar a Claude terminó bien y aún no hay resultado: probablemente trabajando. Si faltaban los secretos, el workflow también termina bien.", "deducido", run.html_url);
-      }
-    }
+    const trazas = prs.map((p) => ({ fecha: p.created_at, texto: `${p.state === "open" ? "Entrega abierta" : p.merged_at ? "Entrega que entró" : "Entrega cerrada"} #${p.number}: ${p.title}`, enlace: p.html_url }));
+    nube("implementador", { trazas });
   }
 
   // novedad
@@ -226,7 +210,7 @@ export function calcular(inst, ahoraMs = Date.now()) {
     for (const [n, lista] of Object.entries(inst.comentariosDe || {})) if (lista.some((c) => marca.test(c.body || ""))) conBusqueda.add(Number(n));
     const cola = ideasAbiertas.filter((i) => !conBusqueda.has(i.number)).map((i) => ({ ...issueRef(i), tipo: "cola" }));
     const trazas = hechos.map((c) => ({ fecha: c.created_at, texto: `Búsqueda de parecidos en #${numeroDeUrl(c.issue_url)}`, enlace: c.html_url }));
-    nube("novedad", { cola, trazas, extra: (r) => avisado(r, "idea", cola) });
+    nube("novedad", { cola, trazas });
   }
 
   // revisor (cuenta de Arnau): no se puede atribuir, solo se ve lo que le tocaría
@@ -243,7 +227,7 @@ export function calcular(inst, ahoraMs = Date.now()) {
   for (const id of ["orquestador", "ideas"]) {
     const prs = prsDeAgente(id);
     nube(id, {
-      trazas: prs.map((p) => ({ fecha: p.updated_at, texto: `PR ${p.head.ref} #${p.number} (${p.state === "open" ? "abierto" : "cerrado"}), actualizado ${haceTexto(p.updated_at, ahora)}`, enlace: p.html_url })),
+      trazas: prs.map((p) => ({ fecha: p.updated_at, texto: `Cambio ${p.number} (${p.head.ref}, ${p.state === "open" ? "abierto" : "cerrado"}), actualizado ${haceTexto(p.updated_at, ahora)}`, enlace: p.html_url })),
       extra: (r) => linea(r, `Se lanza: ${POR_ID[id].disparo}`, "declarado"),
     });
   }
@@ -251,7 +235,7 @@ export function calcular(inst, ahoraMs = Date.now()) {
   // triaje
   nube("triaje", {
     trazas: [],
-    extra: (r) => linea(r, "Sus etiquetas y comentarios salen con la cuenta de Raül, sin marca: hoy no se pueden atribuir.", "declarado"),
+    extra: (r) => linea(r, "Sus marcas en los encargos y sus comentarios salen con la cuenta de Raül, sin firma propia: hoy no se pueden atribuir.", "declarado"),
   });
 
   // ---------- en los PC ----------
@@ -281,7 +265,8 @@ export function calcular(inst, ahoraMs = Date.now()) {
     if (!r.estado && fresco.length) {
       const l = masReciente(fresco, "escrito");
       senal(r, l.escrito);
-      let estado = ESTADO_LATIDO[l.estado] || "error";
+      // El estado viene del JSON de un comentario: solo valen las claves propias de la tabla.
+      let estado = (typeof l.estado === "string" && Object.hasOwn(ESTADO_LATIDO, l.estado)) ? ESTADO_LATIDO[l.estado] : "error";
       if (ag.area && estado === "trabajando") estado = "durmiendo"; // trabaja otro papel
       fijar(r, estado, "observado", l.encargo && estado === "trabajando" ? `Con #${l.encargo.numero}` : textoLatido(l));
       linea(r, `Latido ${haceTexto(l.escrito, ahora)} desde el PC de ${PERSONAS[l.pc]?.nombre || l.pc}: ${l.motivo || l.estado}`, "observado", l.url);
@@ -289,7 +274,7 @@ export function calcular(inst, ahoraMs = Date.now()) {
     }
     const activo = ag.activacion.estado === "activo" || suyos.length > 0 || trazas.length > 0;
     if (!r.estado && activo && pausa.length) {
-      fijar(r, "pausa", "observado", `Pausado por la issue #${pausa[0].number}`);
+      fijar(r, "pausa", "observado", `Pausado por el encargo ${pausa[0].number}`);
       r.encargos.push({ ...issueRef(pausa[0]), tipo: "pausa" });
     }
     if (!r.estado && suyos.length) {
@@ -301,13 +286,13 @@ export function calcular(inst, ahoraMs = Date.now()) {
     if (!r.estado && activo) {
       fijar(r, "sin-senal", trazas.length ? "deducido" : "declarado", "Encendido, pero no publica latido");
       if (ag.activacion.estado === "activo") linea(r, `${ag.activacion.texto} (${ag.activacion.fuente}, ${fechaCorta(ag.activacion.fecha)})`, "declarado");
-      linea(r, inst.latidosIssue ? "No hay latido suyo en la issue de latidos." : "Los vigilantes aún no publican latido (docs/panel-contrato.md).", "observado");
+      linea(r, inst.latidosIssue ? "No hay latido suyo en el encargo de latidos." : "Los vigilantes aún no publican latido (docs/panel-contrato.md).", "observado");
     }
     if (!r.estado) {
       fijar(r, "sin-activar", "declarado", "Escrito, sin activar");
       linea(r, `${ag.activacion.texto} (${ag.activacion.fuente}, ${fechaCorta(ag.activacion.fecha)})`, "declarado");
     }
-    if (pausa.length && r.estado !== "pausa") linea(r, `Hay una issue de pausa abierta: #${pausa[0].number}`, "observado", pausa[0].html_url);
+    if (pausa.length && r.estado !== "pausa") linea(r, `Hay un encargo de pausa abierto: ${pausa[0].number}`, "observado", pausa[0].html_url);
     if (extra) extra(r);
     linea(r, `Se lanza: ${ag.disparo}. Corre en: ${ag.donde}.`, "declarado");
     res[id] = r;
@@ -327,10 +312,10 @@ export function calcular(inst, ahoraMs = Date.now()) {
     }).map((p) => ({ numero: p.number, titulo: p.title, url: p.html_url, tipo: "cola" }));
     pc("neon", {
       cola,
-      trazas: hechas.map((c) => ({ fecha: c.created_at, texto: `Revisó el PR #${numeroDeUrl(c.issue_url)}`, enlace: c.html_url })),
+      trazas: hechas.map((c) => ({ fecha: c.created_at, texto: `Revisó el cambio ${numeroDeUrl(c.issue_url)}`, enlace: c.html_url })),
       extra: (r) => {
         const fuera = prsAbiertos.filter((p) => !/^(claude\/|salidas\/)/.test(p.head?.ref || "") && !etiquetasDe(p).has("neon"));
-        if (fuera.length) linea(r, `No le tocan: ${fuera.map((p) => `#${p.number} (${p.head.ref})`).join(", ")}. Solo revisa claude/, salidas/ o la etiqueta neon.`, "deducido");
+        if (fuera.length) linea(r, `No le tocan: ${fuera.map((p) => `#${p.number} (${p.head.ref})`).join(", ")}. Solo revisa claude/, salidas/ o lo marcado neon.`, "deducido");
       },
     });
   }
@@ -345,7 +330,7 @@ export function calcular(inst, ahoraMs = Date.now()) {
     const prs = prsDeAgente(id);
     pc(id, {
       cola, pausa: pausaGeneral,
-      trazas: prs.map((p) => ({ fecha: p.created_at, texto: `${p.state === "open" ? "PR abierto" : p.merged_at ? "PR fusionado" : "PR cerrado"} #${p.number}: ${p.title}`, enlace: p.html_url })),
+      trazas: prs.map((p) => ({ fecha: p.created_at, texto: `${p.state === "open" ? "Cambio abierto" : p.merged_at ? "Cambio aceptado" : "Cambio cerrado"} #${p.number}: ${p.title}`, enlace: p.html_url })),
     });
   }
 
@@ -376,7 +361,7 @@ export function calcular(inst, ahoraMs = Date.now()) {
       fijar(r, "durmiendo", "observado", "Sin ejecuciones recientes");
     } else {
       fijar(r, "sin-activar", "observado", "Nunca se ha ejecutado");
-      linea(r, "GitHub no conoce este workflow: no está en main o nunca se ha disparado.", "observado");
+      linea(r, "GitHub no conoce este automatismo: no está en main o nunca se ha disparado.", "observado");
       linea(r, `${ag.activacion.texto} (${ag.activacion.fuente}, ${fechaCorta(ag.activacion.fecha)})`, "declarado");
     }
     if (ultima) {
@@ -399,7 +384,8 @@ function resultadoRun(id, e) {
 }
 
 function textoLatido(l) {
-  return { "sin-trabajo": "Sin trabajo", esperando: "Esperando", pausado: "En pausa", bloqueado: "Bloqueado", error: "Con error", trabajando: "Trabajando" }[l.estado] || l.estado;
+  const textos = { "sin-trabajo": "Sin trabajo", esperando: "Esperando", pausado: "En pausa", bloqueado: "Bloqueado", error: "Con error", trabajando: "Trabajando" };
+  return typeof l.estado === "string" && Object.hasOwn(textos, l.estado) ? textos[l.estado] : "Estado desconocido";
 }
 
 export function fechaCorta(iso) {
@@ -438,19 +424,19 @@ export function pases(inst, ahora) {
     } else if (e.event === "assigned" && e.assignee) {
       add({ ...base, a: personaDe(e.assignee), texto: `asignó #${n} a ${login(e.assignee)}` });
     } else if (e.event === "review_requested" && e.requested_reviewer) {
-      add({ ...base, a: personaDe(e.requested_reviewer), texto: `pidió revisar el PR #${n}` });
+      add({ ...base, a: personaDe(e.requested_reviewer), texto: `pidió revisar el cambio ${n}` });
     } else if (e.event === "merged") {
-      add({ ...base, a: "vigilar-main", texto: `fusionó el PR #${n} en main` });
+      add({ ...base, a: "vigilar-main", texto: `dejó entrar el cambio ${n} en main` });
     }
   }
   for (const p of inst.prsRecientes || []) {
     const agente = agenteDeRama(p.head?.ref, p.title);
     const de = agente || personaDe(p.user);
-    add({ cuando: p.created_at, numero: p.number, url: p.html_url, de, deNombre: login(p.user), a: "ci", texto: `abrió el PR #${p.number}`, procedencia: agente ? "deducido" : "observado" });
+    add({ cuando: p.created_at, numero: p.number, url: p.html_url, de, deNombre: login(p.user), a: "ci", texto: `abrió el cambio ${p.number}`, procedencia: agente ? "deducido" : "observado" });
   }
   for (const c of inst.comentarios || []) {
     const n = numeroDeUrl(c.issue_url);
-    if ((c.body || "").includes("<!-- revision-neon:")) add({ cuando: c.created_at, numero: n, url: c.html_url, de: "neon", deNombre: login(c.user), a: null, texto: `comentó la revisión del PR #${n}` });
+    if ((c.body || "").includes("<!-- revision-neon:")) add({ cuando: c.created_at, numero: n, url: c.html_url, de: "neon", deNombre: login(c.user), a: null, texto: `comentó la revisión del cambio ${n}` });
     if (/^\s*##\s*Búsqueda de parecidos/i.test(c.body || "")) add({ cuando: c.created_at, numero: n, url: c.html_url, de: "novedad", deNombre: login(c.user), a: null, texto: `comentó parecidos en #${n}`, procedencia: "deducido" });
     if (/^\s*##\s*Trabajo en Altium/i.test(c.body || "")) add({ cuando: c.created_at, numero: n, url: c.html_url, de: "altium", deNombre: login(c.user), a: null, texto: `dejó trabajo sin guardar en #${n}` });
   }
