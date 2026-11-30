@@ -510,6 +510,9 @@ function monigotePixel(ag, familia, estado, n) {
 }
 
 export function monigote(ag, estado, n = 0) {
+  // El SVG sale de constantes: un estado que no tenga forma de estado se pinta como error.
+  if (typeof estado !== "string" || !/^[a-z][a-z-]{0,23}$/.test(estado)) estado = "error";
+  n = Number.isInteger(n) ? n : 0;
   const id = `g${++gradientes}`;
   const familia = ag.familia;
   if (familia === "claude" || familia === "gemini") return monigotePixel(ag, familia, estado, n);

@@ -8,6 +8,11 @@ import { leerInstantanea } from "./lectura.js";
 import { FAMILIAS, monigote } from "./monigotes.js";
 import { ANTENA_DER, ANTENA_IZQ, BALIZA_TEJADO, MAQUINAS, pasivosDer, pasivosIzq, picto, puestoDe, ROTULO, ZONAS } from "./decorado.js";
 import { pulsoPorPista } from "./pistas.js";
+// El modo con hitos se carga aparte: si falla (por ejemplo, sin clases.json), la fábrica sigue.
+let hitos = null;
+const configurarHitos = (x) => hitos?.configurarHitos(x);
+const leerTodoHitos = () => hitos?.leerTodoHitos();
+const pintarHitos = () => hitos?.pintarHitos();
 
 const INTERVALO = 60_000;
 const CLAVE_TOKEN = "panel.token";
@@ -163,7 +168,7 @@ function pintarCasas() {
     pintarBandeja(casa, encargos);
     const chip = casa.querySelector(".chip");
     chip.replaceChildren(pantalla(estado, datos ? NOMBRES_ESTADO[estado] : textoSinDatos()), datos ? proc(datos.procedencia) : "");
-    casa.querySelector(".titular").textContent = datos ? datos.titular : app.error ? "No se puede leer GitHub" : app.fuente ? "Leyendo GitHub…" : "Sin token: no hay datos";
+    casa.querySelector(".titular").textContent = datos ? datos.titular : app.error ? "No se puede leer GitHub" : app.fuente ? "Leyendo GitHub…" : "Sin llave: no hay datos";
     const enCinta = encargos ? `. ${encargos} ${encargos === 1 ? "encargo" : "encargos"} en la cinta` : "";
     casa.setAttribute("aria-label", `${ag.nombre}, ${puestoDe(id).tipo}: ${datos ? NOMBRES_ESTADO[estado] + ". " + datos.titular + enCinta : "sin datos"}`);
     casa.setAttribute("aria-pressed", app.seleccion.has(id) ? "true" : "false");
@@ -301,14 +306,14 @@ function volarSobre(de, a) {
 function pintarFrescura() {
   const luz = $("luz");
   const texto = $("frescura-texto");
-  if (!app.fuente) { luz.className = "luz roja"; texto.textContent = "Sin token: no hay datos"; return; }
+  if (!app.fuente) { luz.className = "luz roja"; texto.textContent = "Sin llave: no hay datos"; return; }
   if (!app.ultimaLectura) { luz.className = "luz"; texto.textContent = app.error ? `Error: ${app.error}` : "Leyendo GitHub…"; return; }
   const edad = Date.now() - new Date(app.ultimaLectura).getTime();
   luz.className = `luz ${app.error ? "roja" : edad > 3 * INTERVALO ? "ambar" : "verde"}${app.cargando ? " leyendo" : ""}`;
   const siguiente = app.ultimoIntento ? Math.max(0, Math.round((app.ultimoIntento + INTERVALO - Date.now()) / 1000)) : 0;
   texto.textContent = `Datos de GitHub de las ${hora(app.ultimaLectura)} (${haceTexto(app.ultimaLectura, Date.now())})`
     + (app.cargando ? " · leyendo…" : ` · próxima en ${siguiente} s`)
-    + (app.modoLocal ? " · modo local" : "");
+    + (app.modoLocal === "local" ? " · modo local" : app.modoLocal === "falso" ? " · GitHub de mentira" : "");
 }
 
 function pintarAviso(texto) {
@@ -324,6 +329,7 @@ async function leer() {
   app.cargando = true;
   app.ultimoIntento = Date.now();
   pintarFrescura();
+  const lecturaHitos = leerTodoHitos();
   try {
     const inst = await leerInstantanea(app.fuente);
     app.resultado = calcular(inst, Date.now());
@@ -337,13 +343,14 @@ async function leer() {
     if (app.seleccion.size) pintarDetalle();
     animarPasesNuevos();
   } catch (e) {
-    app.error = e.estado === 401 ? "token no válido o caducado"
-      : e.estado === 403 || e.estado === 404 ? "el token no ve el repo o le faltan permisos"
+    app.error = e.estado === 401 ? "llave no válida o caducada"
+      : e.estado === 403 || e.estado === 404 ? "la llave no ve el repositorio o le faltan permisos"
       : e.message || "no se puede leer GitHub";
     pintarAviso(`No se puede leer GitHub: ${app.error}.${app.ultimaLectura ? ` Lo que ves es de las ${hora(app.ultimaLectura)}.` : ""}`);
     if (!app.resultado) pintarCasas();
     if (e.estado === 401 && !app.modoLocal) abrirAjustes();
   } finally {
+    await lecturaHitos;
     app.cargando = false;
     pintarFrescura();
   }
@@ -367,12 +374,13 @@ function abrirAjustes() {
   $("btn-guardar").hidden = app.modoLocal;
   $("btn-olvidar").hidden = app.modoLocal;
   $("token").value = "";
-  $("token-estado").textContent = leerToken() ? "Hay un token guardado en este dispositivo. Si pegas otro, lo sustituye." : "No hay token guardado.";
+  $("token-estado").textContent = leerToken() ? "Hay una llave guardada en este dispositivo. Si pegas otra, la sustituye." : "No hay llave guardada.";
   if (typeof d.showModal === "function") d.showModal();
 }
 
 function usarToken(token) {
   app.fuente = token ? crearFuente({ modo: "github", token }) : null;
+  configurarHitos({ fuente: app.fuente, modo: "github" });
   app.ultimaLectura = null;
   app.resultado = null;
   app.pasesVistos = null;
@@ -388,7 +396,7 @@ function prepararAjustes() {
     const t = $("token").value.trim();
     $("token").value = "";
     if (!t) return;
-    try { localStorage.setItem(CLAVE_TOKEN, t); } catch { pintarAviso("Este navegador no deja guardar el token."); }
+    try { localStorage.setItem(CLAVE_TOKEN, t); } catch { pintarAviso("Este navegador no deja guardar la llave."); }
     usarToken(t);
   });
   $("btn-olvidar").addEventListener("click", () => {
@@ -416,17 +424,25 @@ async function arrancar() {
     if (!document.hidden && app.ultimoIntento && Date.now() - app.ultimoIntento > 30_000) leer();
   });
   setInterval(pintarFrescura, 1000);
+  window.addEventListener("hashchange", () => { pintarHitos(); window.scrollTo(0, 0); });
 
+  try {
+    hitos = await import("./hitos/pantallas.js");
+  } catch {
+    pintarAviso("No se ha podido cargar el modo con hitos: falta clases.json o un archivo del panel. La fábrica sigue funcionando.");
+  }
   app.modoLocal = await detectarModoLocal();
   if (app.modoLocal) {
-    app.fuente = crearFuente({ modo: "local" });
-    $("btn-ajustes").textContent = "Modo local";
+    app.fuente = crearFuente({ modo: app.modoLocal });
+    $("btn-ajustes").textContent = app.modoLocal === "falso" ? "De mentira" : "Modo local";
   } else {
     const t = leerToken();
     if (t) app.fuente = crearFuente({ modo: "github", token: t });
     else abrirAjustes();
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   }
+  configurarHitos({ fuente: app.fuente, modo: app.modoLocal || "github" });
+  pintarHitos();
   pintarCasas();
   pintarFrescura();
   await leer();

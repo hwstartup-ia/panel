@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "orden": ["hito", "estado", "normas"],
+  "personas": ["senisius", "MadMasMas"],
+  "panel": "https://hwstartup-ia.github.io/panel/",
+  "nube": {"cuenta": "senisius", "app": "claude"},
+  "veredicto": "## B\u00fasqueda de parecidos",
+  "etiquetas": {"idea": "idea", "pausa": "pausa-total", "inventar": "inventar"},
+  "tolerancia_de_medida": {"relativa": 1e-3, "absoluta": 1e-12},
+  "ruta": {
+    "caracteres": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-",
+    "largo_maximo": 200,
+    "reservados": ["agents.md", "claude.md", "claude.local.md", "gemini.md"],
+    "dispositivos": [
+      "con", "prn", "aux", "nul",
+      "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+      "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"
+    ]
+  },
+  "estado": ["docs/ESTADO.md", "ideas/descartadas.md"],
+  "hito": [
+    {"raiz": "hw", "carpeta": "[a-z0-9][a-z0-9-]{0,39}"},
+    {"raiz": "sim", "carpeta": "[a-z0-9][a-z0-9-]{0,39}"},
+    {"raiz": "fw", "carpeta": "[a-z0-9][a-z0-9-]{0,39}"},
+    {"raiz": "salidas", "carpeta": "(0|[1-9][0-9]{0,8})-[a-z0-9]+(-[a-z0-9]+){0,5}"}
+  ],
+  "excluidas": ["hw/_plantilla", "sim/ci_rc"],
+  "archivo": {
+    "status": ["added", "modified", "removed", "renamed", "copied"],
+    "con_origen": ["renamed", "copied"],
+    "borrado": "removed",
+    "modos": ["100644", "100755"],
+    "enlace": "120000",
+    "submodulo": "160000"
+  },
+  "pintables": ["csv", "json", "md", "png"],
+  "topes": {
+    "archivos": 60,
+    "archivos_de_manifiesto": 120,
+    "bytes_de_manifiesto": 100000,
+    "filas_de_csv": 5000,
+    "filas_de_bom": 500,
+    "bytes_total": 3000000,
+    "bytes_por_extension": {"csv": 1000000, "json": 1000000, "md": 1000000, "png": 1000000},
+    "bytes_otros": 300000,
+    "disparos_al_dia": {"ideas": 2, "novedad": 6, "implementador": 8},
+    "rondas_de_cambios": 2,
+    "horas_sin_respuesta": 3
+  },
+  "aprobaciones": {"idea": 2, "descartar": 1, "hito": 1, "reanudar": 1},
+  "bom": {
+    "columnas": ["designador", "cantidad", "fabricante", "referencia", "jlcpcb", "tipo",
+                 "precio", "moneda", "stock", "fecha", "enlace"],
+    "tipos": ["Basic", "Promotional Extended", "Extended"],
+    "monedas": ["EUR", "USD"],
+    "sin_dato": "sin dato",
+    "enlace": "https://jlcpcb.com/partdetail/"
+  },
+  "etapas": [
+    {
+      "etapa": "01-planteamiento",
+      "titulo": "Paso 1: planteamiento",
+      "nombre": "Planteamiento",
+      "tarea": "implementador",
+      "carpetas": ["hw/{proyecto}/", "salidas/{idea}-01-planteamiento/"],
+      "aprueban": 1,
+      "siguiente": "02-simulacion"
+    },
+    {
+      "etapa": "02-simulacion",
+      "titulo": "Paso 2: simulaci\u00f3n",
+      "nombre": "Simulaci\u00f3n con ngspice",
+      "tarea": "implementador",
+      "carpetas": ["sim/{proyecto}/", "salidas/{idea}-02-simulacion/"],
+      "aprueban": 1,
+      "siguiente": ""
+    }
+  ]
+}
